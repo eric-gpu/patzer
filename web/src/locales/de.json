@@ -1100,6 +1100,49 @@
         "already": "Die hast du heute schon gemacht – nochmal lösen ändert weder Wertung noch Serie."
       }
     },
+    "rush": {
+      "title": "Puzzle-Rausch",
+      "intro": "Löse so viele Aufgaben, wie du kannst. Sie fangen leicht an und werden mit jeder gelösten schwerer.",
+      "rules": "Eine gelöste Aufgabe bringt 1 Punkt, die nächste in Folge 2, dann 3 – bis zu 5. Nach einem Fehler beginnt die Serie von vorn, der dritte beendet den Lauf.",
+      "notRated": "Es beginnt unter deiner Puzzle-Wertung, und ein Lauf ändert diese Wertung nie.",
+      "mode": "Modus",
+      "modes": {
+        "3min": "3 Minuten",
+        "5min": "5 Minuten",
+        "survival": "Überleben"
+      },
+      "noClock": "Ohne Uhr",
+      "best": "Bestwert: {{score}}",
+      "start": "Start",
+      "last": "Letzten Lauf ansehen",
+      "time": "Zeit",
+      "score": "Punkte",
+      "mistakes": "Fehler",
+      "solved": "Gelöst",
+      "bestStreak": "Längste Serie",
+      "streak": "Serie: {{n}}",
+      "nextWorth": "Nächste Aufgabe: +{{points}}",
+      "right": "Richtig! +{{points}}",
+      "wrong": "Falsch. Richtig war {{move}}.",
+      "stop": "Lauf beenden",
+      "lost": "Keine Verbindung. Die Uhr läuft weiter.",
+      "retry": "Erneut versuchen",
+      "ended": {
+        "time": "Die Zeit ist um!",
+        "mistakes": "Das war der dritte Fehler.",
+        "stopped": "Lauf beendet",
+        "complete": "Du hast alle Aufgaben gelöst, die es gibt!"
+      },
+      "newBest": "Neuer Bestwert!",
+      "again": "Noch einmal",
+      "change": "Anderen Modus wählen",
+      "review": "Aufgaben noch einmal ansehen",
+      "tileSolved": "Aufgabe {{n}}: gelöst",
+      "tileMissed": "Aufgabe {{n}}: nicht gelöst",
+      "position": "Aufgabe {{n}} von {{total}}",
+      "backToResult": "Zurück zum Ergebnis",
+      "backToPuzzles": "Zurück zu den Aufgaben"
+    },
     "coords": {
       "title": "Koordinatentrainer",
       "intro": "Lerne die Namen der Felder, bis du nicht mehr abzählen musst. Du hast 30 Sekunden – wie viele findest du?",

@@ -2,7 +2,8 @@
 // The point: chess.com puzzles are generic. Patzer's are *yours* — every
 // position is a real moment from your own play where you missed something.
 // A second tab (?tab=puzzles) has general puzzles for when you've run out of
-// your own, or have no analyzed games yet (components/TacticsPuzzles.tsx).
+// your own, or have no analyzed games yet (components/TacticsPuzzles.tsx), and
+// with &rush=1 as many of them as you can against the clock (components/PuzzleRush.tsx).
 // Two more tabs train board vision rather than tactics:
 //   - ?tab=coordinates: name the squares (components/CoordinateTrainer.tsx).
 //   - ?tab=notation: write the move that was just played (components/NotationTrainer.tsx).
@@ -15,6 +16,7 @@ import { Chess } from 'chess.js';
 import { Target, RotateCcw, ArrowRight, Lightbulb, Check, X, Trophy, BookOpen, Zap, Eye, Loader2, Repeat, Grid3x3, PenLine } from 'lucide-react';
 import BetaBadge from '../components/BetaBadge';
 import TacticsPuzzles from '../components/TacticsPuzzles';
+import PuzzleRush from '../components/PuzzleRush';
 import CoordinateTrainer from '../components/CoordinateTrainer';
 import NotationTrainer from '../components/NotationTrainer';
 import BoardLayout from '../components/BoardLayout';
@@ -77,10 +79,15 @@ export default function Train() {
       {tab === 'coordinates' || tab === 'notation' ? null : tab === 'puzzles' ? (
         <>
           <h1 className="sr-only">{t('train.tabs.puzzles')}</h1>
-          <TacticsPuzzles
-            daily={params.get('daily') === '1'}
-            onLeaveDaily={() => setParams({ tab: 'puzzles' }, { replace: true })}
-          />
+          {params.get('rush') === '1' ? (
+            <PuzzleRush onLeave={() => setParams({ tab: 'puzzles' }, { replace: true })} />
+          ) : (
+            <TacticsPuzzles
+              daily={params.get('daily') === '1'}
+              onLeaveDaily={() => setParams({ tab: 'puzzles' }, { replace: true })}
+              onRush={() => setParams({ tab: 'puzzles', rush: '1' }, { replace: true })}
+            />
+          )}
         </>
       ) : <FromYourGames onPuzzles={() => setTab('puzzles')} />}
     </div>

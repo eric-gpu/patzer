@@ -934,6 +934,49 @@
         "endgame": "Final"
       }
     },
+    "rush": {
+      "title": "Ejercicios a contrarreloj",
+      "intro": "Resuelve todos los ejercicios que puedas. Empiezan fáciles y se complican con cada uno que resuelves.",
+      "rules": "Un ejercicio resuelto vale 1 punto, el siguiente seguido 2, luego 3, hasta 5. Un error reinicia la racha y el tercero termina la ronda.",
+      "notRated": "Empieza por debajo de tu puntuación en ejercicios y nunca la cambia.",
+      "mode": "Modo",
+      "modes": {
+        "3min": "3 minutos",
+        "5min": "5 minutos",
+        "survival": "Supervivencia"
+      },
+      "noClock": "Sin reloj",
+      "best": "Récord: {{score}}",
+      "start": "Empezar",
+      "last": "Ver tu última ronda",
+      "time": "Tiempo",
+      "score": "Puntos",
+      "mistakes": "Errores",
+      "solved": "Resueltos",
+      "bestStreak": "Mejor racha",
+      "streak": "Racha: {{n}}",
+      "nextWorth": "Siguiente ejercicio: +{{points}}",
+      "right": "¡Correcto! +{{points}}",
+      "wrong": "Incorrecto. Lo correcto era {{move}}.",
+      "stop": "Terminar ronda",
+      "lost": "Sin conexión. El reloj sigue corriendo.",
+      "retry": "Reintentar",
+      "ended": {
+        "time": "¡Se acabó el tiempo!",
+        "mistakes": "Ese fue el tercer error.",
+        "stopped": "Ronda terminada",
+        "complete": "¡Has resuelto todos los ejercicios que hay!"
+      },
+      "newBest": "¡Nuevo récord!",
+      "again": "Jugar otra vez",
+      "change": "Elegir otro modo",
+      "review": "Volver a ver los ejercicios",
+      "tileSolved": "Ejercicio {{n}}: resuelto",
+      "tileMissed": "Ejercicio {{n}}: no resuelto",
+      "position": "Ejercicio {{n}} de {{total}}",
+      "backToResult": "Volver al resultado",
+      "backToPuzzles": "Volver a los ejercicios"
+    },
     "mine": {
       "review": "Repaso",
       "dueLabel": "Para hoy",

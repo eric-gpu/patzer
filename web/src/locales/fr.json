@@ -1100,6 +1100,49 @@
         "already": "Vous avez déjà fait celui-ci aujourd'hui — le refaire ne change ni votre classement ni votre série."
       }
     },
+    "rush": {
+      "title": "Puzzles en rafale",
+      "intro": "Résolvez autant de puzzles que possible. Ils commencent faciles et deviennent plus difficiles à chaque réussite.",
+      "rules": "Un puzzle résolu vaut 1 point, le suivant d’affilée 2, puis 3 – jusqu’à 5. Une erreur remet la série à zéro, et la troisième met fin à la partie.",
+      "notRated": "La série commence en dessous de votre classement de puzzle et ne le modifie jamais.",
+      "mode": "Mode",
+      "modes": {
+        "3min": "3 minutes",
+        "5min": "5 minutes",
+        "survival": "Survie"
+      },
+      "noClock": "Sans pendule",
+      "best": "Record : {{score}}",
+      "start": "Commencer",
+      "last": "Revoir votre dernière partie",
+      "time": "Temps",
+      "score": "Points",
+      "mistakes": "Erreurs",
+      "solved": "Résolus",
+      "bestStreak": "Meilleure série",
+      "streak": "Série : {{n}}",
+      "nextWorth": "Prochain puzzle : +{{points}}",
+      "right": "Bien joué ! +{{points}}",
+      "wrong": "Raté. Il fallait jouer {{move}}.",
+      "stop": "Terminer",
+      "lost": "Pas de connexion. Le temps continue de s’écouler.",
+      "retry": "Réessayer",
+      "ended": {
+        "time": "Temps écoulé !",
+        "mistakes": "C’était la troisième erreur.",
+        "stopped": "Partie terminée",
+        "complete": "Vous avez résolu tous les puzzles !"
+      },
+      "newBest": "Nouveau record !",
+      "again": "Rejouer",
+      "change": "Choisir un autre mode",
+      "review": "Revoir les puzzles",
+      "tileSolved": "Puzzle {{n}} : résolu",
+      "tileMissed": "Puzzle {{n}} : non résolu",
+      "position": "Puzzle {{n}} sur {{total}}",
+      "backToResult": "Retour au résultat",
+      "backToPuzzles": "Retour aux puzzles"
+    },
     "coords": {
       "title": "Entraînement aux coordonnées",
       "intro": "Apprenez le nom des cases jusqu'à ne plus avoir à les compter. Vous avez 30 secondes : combien en trouverez-vous ?",

@@ -5,6 +5,9 @@
 //
 // With ?daily=1 (the Home card) it shows the puzzle of the day instead: the
 // same puzzle all day, and a streak of the days in a row you did it.
+//
+// The board with one puzzle is also where a finished puzzle rush is looked at
+// again (`practice`: nothing is counted or rated).
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +46,7 @@ const DAILY_KEY = ['tactics-daily'];
 // line is done; 'shown': "show me" played the rest for you.
 type Status = 'play' | 'wrong' | 'solved' | 'shown';
 
-export default function TacticsPuzzles({ daily = false, onLeaveDaily }: { daily?: boolean; onLeaveDaily?: () => void }) {
+export default function TacticsPuzzles({ daily = false, onLeaveDaily, onRush }: { daily?: boolean; onLeaveDaily?: () => void; onRush?: () => void }) {
   const { t } = useTranslation();
   const [theme, setTheme] = useState<string | null>(null);
   const [run, setRun] = useState(0);
@@ -93,12 +96,20 @@ export default function TacticsPuzzles({ daily = false, onLeaveDaily }: { daily?
 
   return (
     <div className="space-y-3">
-      {/* One row: it scrolls sideways instead of pushing the board down. */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-px [scrollbar-width:none]">
-        <ThemeChip active={theme === null} onClick={() => { setTheme(null); setRun((r) => r + 1); }} label={t('train.puzzles.themes.all')} />
-        {THEMES.map((th) => (
-          <ThemeChip key={th} active={theme === th} onClick={() => { setTheme(th); setRun((r) => r + 1); }} label={t(`train.puzzles.themes.${th}`)} />
-        ))}
+      {/* One row, so the board stays up: puzzle rush, and the themes, which
+          scroll sideways next to it. */}
+      <div className="flex items-center gap-2.5">
+        {onRush && (
+          <button onClick={onRush} className="btn-primary shrink-0 gap-1.5 whitespace-nowrap px-3 py-1">
+            <Timer className="h-4 w-4" /> {t('train.rush.title')}
+          </button>
+        )}
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-px [scrollbar-width:none]">
+          <ThemeChip active={theme === null} onClick={() => { setTheme(null); setRun((r) => r + 1); }} label={t('train.puzzles.themes.all')} />
+          {THEMES.map((th) => (
+            <ThemeChip key={th} active={theme === th} onClick={() => { setTheme(th); setRun((r) => r + 1); }} label={t(`train.puzzles.themes.${th}`)} />
+          ))}
+        </div>
       </div>
 
       {loading && <div className="card p-10 text-center text-sm text-chesscom-500">{t('common.loading')}</div>}
@@ -132,7 +143,15 @@ function ThemeChip({ active, onClick, label }: { active: boolean; onClick: () =>
   );
 }
 
-function Puzzle({ puzzle, stats, daily, onNext }: { puzzle: TacticsPuzzle; stats: Stats | null; daily?: string; onNext: () => void }) {
+export function Puzzle({ puzzle, stats, daily, practice, onNext }: {
+  puzzle: TacticsPuzzle;
+  stats: Stats | null;
+  daily?: string;
+  /** Just looking at it again: no attempt is sent, nothing is said about the
+   *  rating, and the last button reads like this. */
+  practice?: { nextLabel: string };
+  onNext: () => void;
+}) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -171,6 +190,7 @@ function Puzzle({ puzzle, stats, daily, onNext }: { puzzle: TacticsPuzzle; stats
   const yourTurn = !done && n % 2 === 1 && (status === 'play' || status === 'wrong');
 
   function send(solved: boolean) {
+    if (practice) return;
     api.post<Attempt>('/api/tactics/attempt', { id: puzzle.id, solved, ...(daily ? { daily } : {}) })
       .then((r) => {
         setResult(r);
@@ -269,7 +289,7 @@ function Puzzle({ puzzle, stats, daily, onNext }: { puzzle: TacticsPuzzle; stats
         <PuzzleCoach
           coach={coach}
           status={status === 'wrong' ? t('train.puzzles.wrong')
-            : status === 'solved' ? (clean ? t('train.puzzles.solved') : t('train.puzzles.solvedLate'))
+            : status === 'solved' ? (clean || practice ? t('train.puzzles.solved') : t('train.puzzles.solvedLate'))
               : status === 'shown' ? (done ? t('train.puzzles.shownDone') : t('train.puzzles.showing'))
                 : n === 0 ? t('train.puzzles.watch') : player === 'white' ? t('train.puzzles.findWhite') : t('train.puzzles.findBlack')}
           icon={status === 'wrong' ? <X className="mr-1 inline h-4 w-4 shrink-0 text-move-mistake" />
@@ -279,7 +299,7 @@ function Puzzle({ puzzle, stats, daily, onNext }: { puzzle: TacticsPuzzle; stats
           pointing={yourTurn}
           busy={status === 'shown' && !done}
         />
-        {!clean && !finished && status !== 'shown' && <div className="mt-1 text-xs text-chesscom-500">{t('train.puzzles.notRated')}</div>}
+        {!practice && !clean && !finished && status !== 'shown' && <div className="mt-1 text-xs text-chesscom-500">{t('train.puzzles.notRated')}</div>}
         {daily && finished && result?.streak !== undefined && result.streak > 0 && (
           <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-gold-700 dark:text-gold-400">
             <Flame className="h-3.5 w-3.5" /> {t('home.dailyStreak', { count: result.streak })}
@@ -304,13 +324,13 @@ function Puzzle({ puzzle, stats, daily, onNext }: { puzzle: TacticsPuzzle; stats
               </button>
             )}
             <button onClick={onNext} disabled={!done} className="btn-primary flex-1 text-sm">
-              {daily ? t('train.puzzles.daily.more') : t('train.puzzles.next')} <ArrowRight className="h-4 w-4" />
+              {practice ? practice.nextLabel : daily ? t('train.puzzles.daily.more') : t('train.puzzles.next')} <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         )}
       </div>
 
-      {showRating && <div className="card p-4">
+      {showRating && !practice && <div className="card p-4">
         <div className="flex items-center justify-between">
           <div className="text-[11px] uppercase tracking-wider text-chesscom-500">{t('train.puzzles.yourRating')}</div>
           {stats && <div className="text-[11px] text-chesscom-400">{t('train.puzzles.solvedOf', { solved: stats.solved, played: stats.played })}</div>}
@@ -338,7 +358,7 @@ function Puzzle({ puzzle, stats, daily, onNext }: { puzzle: TacticsPuzzle; stats
           </a>
         )}
       </div>
-      {!finished && status !== 'shown' && <div className="px-1 text-[11px] leading-relaxed text-chesscom-400">{t('train.puzzles.rules')}</div>}
+      {!practice && !finished && status !== 'shown' && <div className="px-1 text-[11px] leading-relaxed text-chesscom-400">{t('train.puzzles.rules')}</div>}
       <div className="px-1 text-[11px] text-chesscom-400">
         {t('train.puzzles.credit')}{' '}
         <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">database.lichess.org</a>

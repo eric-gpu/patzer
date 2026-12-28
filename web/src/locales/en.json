@@ -1100,6 +1100,49 @@
         "already": "You did this one today — trying again doesn’t change your rating or your streak."
       }
     },
+    "rush": {
+      "title": "Puzzle rush",
+      "intro": "Solve as many puzzles as you can. They start easy and get harder with every one you solve.",
+      "rules": "A solved puzzle is worth 1 point, the next one in a row 2, then 3 – up to 5. A mistake starts the streak over, and the third one ends the run.",
+      "notRated": "It starts below your puzzle rating, and a run never changes that rating.",
+      "mode": "Mode",
+      "modes": {
+        "3min": "3 minutes",
+        "5min": "5 minutes",
+        "survival": "Survival"
+      },
+      "noClock": "No clock",
+      "best": "Best: {{score}}",
+      "start": "Start",
+      "last": "Look at your last run",
+      "time": "Time",
+      "score": "Points",
+      "mistakes": "Mistakes",
+      "solved": "Solved",
+      "bestStreak": "Longest streak",
+      "streak": "Streak: {{n}}",
+      "nextWorth": "Next puzzle: +{{points}}",
+      "right": "Right! +{{points}}",
+      "wrong": "Wrong. {{move}} was right.",
+      "stop": "End run",
+      "lost": "No connection. The clock keeps running.",
+      "retry": "Try again",
+      "ended": {
+        "time": "Time's up!",
+        "mistakes": "That was the third mistake.",
+        "stopped": "Run ended",
+        "complete": "You solved every puzzle there is!"
+      },
+      "newBest": "New best!",
+      "again": "Play again",
+      "change": "Choose another mode",
+      "review": "Look at the puzzles again",
+      "tileSolved": "Puzzle {{n}}: solved",
+      "tileMissed": "Puzzle {{n}}: not solved",
+      "position": "Puzzle {{n}} of {{total}}",
+      "backToResult": "Back to the result",
+      "backToPuzzles": "Back to the puzzles"
+    },
     "coords": {
       "title": "Coordinate trainer",
       "intro": "Learn the names of the squares until you no longer have to count them out. You get 30 seconds — how many can you find?",

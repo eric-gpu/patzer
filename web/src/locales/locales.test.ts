@@ -240,6 +240,16 @@ describe.each([['bg', bg], ['es', es]] as const)('%s Game Review filters', (_lan
   });
 });
 
+// Spanish is not pinned to full parity with en either.
+describe('es puzzle rush', () => {
+  it('translates every text and keeps the placeholders', () => {
+    const english = flatten(en.train.rush as Tree);
+    const translated = flatten(es.train.rush as Tree);
+    expect(Object.keys(translated).sort()).toEqual(Object.keys(english).sort());
+    for (const key of Object.keys(english)) expect(placeholders(translated[key]!), key).toEqual(placeholders(english[key]!));
+  });
+});
+
 // Inviting someone, you pick your own colour everywhere (lobby.sendChallenge
 // turns it into the invited player's), so every picker says "Your color".
 describe('vs Friend colour label', () => {

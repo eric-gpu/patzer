@@ -63,3 +63,59 @@ export function widenGamesSourceCheck(db: Database.Database): boolean {
   }
   return true;
 }
+
+/**
+ * The table of puzzle attempts (chess/tactics.ts and chess/rush.ts).
+ *
+ * `mode` is 'puzzle' for a rated try on the Puzzles tab or at the puzzle of the
+ * day, and 'rush' for a puzzle of a puzzle rush, with `run_id` saying which
+ * run. No CHECK on it on purpose: a new mode would need another rebuild.
+ */
+const tacticsAttemptsTable = (name: string) => `CREATE TABLE ${name} (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  puzzle_id TEXT NOT NULL,
+  solved INTEGER NOT NULL CHECK(solved IN (0, 1)),
+  rating_before REAL NOT NULL,
+  rating_after REAL NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  daily_on TEXT,
+  mode TEXT NOT NULL DEFAULT 'puzzle',
+  run_id INTEGER REFERENCES rush_runs(id) ON DELETE CASCADE
+)`;
+
+/**
+ * Create `tactics_attempts`, or give an existing one its `mode`.
+ *
+ * Before puzzle rush the table had PRIMARY KEY (user_id, puzzle_id): one try
+ * per puzzle, ever. That still holds for the 'puzzle' mode, but a rush may
+ * bring a puzzle you have tried, and two runs may bring the same one. SQLite
+ * can't drop a primary key, so an old table is rebuilt: every row is copied as
+ * mode 'puzzle' and keeps its rowid, which orders tries of the same second.
+ *
+ * Nothing references this table, so foreign keys can stay on. One transaction:
+ * a failure leaves the old table as it was. Idempotent. Returns whether an old
+ * table was rebuilt.
+ */
+export function ensureTacticsAttempts(db: Database.Database): boolean {
+  return db.transaction(() => {
+    const cols = (db.prepare('PRAGMA table_info(tactics_attempts)').all() as { name: string }[]).map((c) => c.name);
+    const rebuild = cols.length > 0 && !cols.includes('mode');
+    if (cols.length === 0) db.exec(tacticsAttemptsTable('tactics_attempts'));
+    if (rebuild) {
+      // Installs from before the puzzle of the day have no daily_on yet.
+      const kept = ['user_id', 'puzzle_id', 'solved', 'rating_before', 'rating_after', 'created_at', ...(cols.includes('daily_on') ? ['daily_on'] : [])].join(', ');
+      db.exec(tacticsAttemptsTable('tactics_attempts_new'));
+      db.exec(`INSERT INTO tactics_attempts_new (id, ${kept}) SELECT rowid, ${kept} FROM tactics_attempts`);
+      const count = (table: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+      const [before, copied] = [count('tactics_attempts'), count('tactics_attempts_new')];
+      if (copied !== before) throw new Error(`tactics_attempts migration copied ${copied} of ${before} rows`);
+      db.exec('DROP TABLE tactics_attempts');
+      db.exec('ALTER TABLE tactics_attempts_new RENAME TO tactics_attempts');
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS idx_tactics_attempts_user ON tactics_attempts(user_id, created_at DESC)');
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_tactics_attempts_once ON tactics_attempts(user_id, puzzle_id) WHERE mode = 'puzzle'`);
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_tactics_attempts_run ON tactics_attempts(run_id, puzzle_id) WHERE run_id IS NOT NULL');
+    return rebuild;
+  }).immediate();
+}

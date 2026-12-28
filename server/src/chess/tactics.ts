@@ -8,6 +8,10 @@
 // ratings). A puzzle counts as a game against its own Lichess rating; only the
 // first try at a puzzle is rated, and the next puzzle is picked close to your
 // rating from the ones you haven't tried yet.
+//
+// The attempts table also holds the answers of a puzzle rush (chess/rush.ts),
+// as mode 'rush'. Everything here is about mode 'puzzle' only: a rush uses up
+// no puzzle, moves no rating and is no puzzle of the day.
 
 import { db } from '../db.js';
 import { GLICKO_DEFAULTS, PROVISIONAL_RD_THRESHOLD, inflateRd, updateGlicko } from './glicko.js';
@@ -51,7 +55,7 @@ export function allPuzzles(): TacticsPuzzle[] {
   return cache;
 }
 
-function puzzleById(id: string): TacticsPuzzle | undefined {
+export function puzzleById(id: string): TacticsPuzzle | undefined {
   return allPuzzles().find((p) => p.id === id);
 }
 
@@ -70,7 +74,7 @@ export function ratingOf(userId: number, now = Date.now()): { rating: number; rd
  *  possible (a random one of those within the smallest window that has any),
  *  optionally only of one theme. Null once you've tried every one. */
 export function nextPuzzle(userId: number, theme: string | null, rng = Math.random): TacticsPuzzle | null {
-  const tried = new Set((db.prepare('SELECT puzzle_id FROM tactics_attempts WHERE user_id = ?').all(userId) as { puzzle_id: string }[])
+  const tried = new Set((db.prepare(`SELECT puzzle_id FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ?`).all(userId) as { puzzle_id: string }[])
     .map((r) => r.puzzle_id));
   const tags = theme ? THEME_FILTERS[theme] : null;
   const pool = allPuzzles().filter((p) => !tried.has(p.id) && (!tags || p.themes.some((t) => tags.includes(t))));
@@ -112,11 +116,11 @@ export function dayBefore(day: string): string {
 /** Your puzzle of the day for `day` (the browser's calendar day). Null only
  *  when you have tried every puzzle in the set. */
 export function dailyPuzzle(userId: number, day: string): TacticsPuzzle | null {
-  const done = db.prepare('SELECT puzzle_id FROM tactics_attempts WHERE user_id = ? AND daily_on = ?').get(userId, day) as { puzzle_id: string } | undefined;
+  const done = db.prepare(`SELECT puzzle_id FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ? AND daily_on = ?`).get(userId, day) as { puzzle_id: string } | undefined;
   if (done) return puzzleById(done.puzzle_id) ?? null;
   // `created_at` is UTC; the browser's day can be a few hours off, which only
   // decides which side of midnight an attempt counts — never mid-day.
-  const before = (db.prepare('SELECT puzzle_id, rating_after FROM tactics_attempts WHERE user_id = ? AND created_at < ? ORDER BY created_at DESC, rowid DESC')
+  const before = (db.prepare(`SELECT puzzle_id, rating_after FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ? AND created_at < ? ORDER BY created_at DESC, rowid DESC`)
     .all(userId, day) as { puzzle_id: string; rating_after: number }[]);
   const tried = new Set(before.map((r) => r.puzzle_id));
   const rating = before[0]?.rating_after ?? GLICKO_DEFAULTS.rating;
@@ -131,14 +135,14 @@ export function dailyPuzzle(userId: number, day: string): TacticsPuzzle | null {
 
 /** How you did today's puzzle, or null while it's still to do. */
 export function dailyDone(userId: number, day: string): { solved: boolean } | null {
-  const row = db.prepare('SELECT solved FROM tactics_attempts WHERE user_id = ? AND daily_on = ?').get(userId, day) as { solved: number } | undefined;
+  const row = db.prepare(`SELECT solved FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ? AND daily_on = ?`).get(userId, day) as { solved: number } | undefined;
   return row ? { solved: row.solved === 1 } : null;
 }
 
 /** Days in a row you did the puzzle of the day, up to `day` — or up to
  *  yesterday while today's is still open, so the morning doesn't read 0. */
 export function dailyStreak(userId: number, day: string): number {
-  const days = new Set((db.prepare('SELECT daily_on FROM tactics_attempts WHERE user_id = ? AND daily_on IS NOT NULL').all(userId) as { daily_on: string }[])
+  const days = new Set((db.prepare(`SELECT daily_on FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ? AND daily_on IS NOT NULL`).all(userId) as { daily_on: string }[])
     .map((r) => r.daily_on));
   let d = days.has(day) ? day : dayBefore(day);
   let streak = 0;
@@ -161,10 +165,10 @@ export function recordAttempt(userId: number, puzzleId: string, solved: boolean,
   if (!puzzle) return null;
   const dailyOn = daily && dailyPuzzle(userId, daily)?.id === puzzleId ? daily : null;
   const before = ratingOf(userId);
-  const known = db.prepare('SELECT 1 FROM tactics_attempts WHERE user_id = ? AND puzzle_id = ?').get(userId, puzzleId);
+  const known = db.prepare(`SELECT 1 FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ? AND puzzle_id = ?`).get(userId, puzzleId);
   if (known) {
     // Tried it earlier today on the Puzzles tab: it still counts for the day.
-    if (dailyOn) db.prepare('UPDATE tactics_attempts SET daily_on = ? WHERE user_id = ? AND puzzle_id = ? AND daily_on IS NULL').run(dailyOn, userId, puzzleId);
+    if (dailyOn) db.prepare(`UPDATE tactics_attempts SET daily_on = ? WHERE mode = 'puzzle' AND user_id = ? AND puzzle_id = ? AND daily_on IS NULL`).run(dailyOn, userId, puzzleId);
     return { rated: false, rating_before: before.rating, rating_after: before.rating };
   }
 
@@ -197,9 +201,9 @@ export interface TacticsStats {
 
 export function statsOf(userId: number): TacticsStats {
   const r = ratingOf(userId);
-  const counts = db.prepare('SELECT COUNT(*) AS played, COALESCE(SUM(solved), 0) AS solved FROM tactics_attempts WHERE user_id = ?')
+  const counts = db.prepare(`SELECT COUNT(*) AS played, COALESCE(SUM(solved), 0) AS solved FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ?`)
     .get(userId) as { played: number; solved: number };
-  const recent = db.prepare('SELECT solved, rating_after FROM tactics_attempts WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 30')
+  const recent = db.prepare(`SELECT solved, rating_after FROM tactics_attempts WHERE mode = 'puzzle' AND user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 30`)
     .all(userId) as { solved: number; rating_after: number }[];
   return {
     rating: Math.round(r.rating),

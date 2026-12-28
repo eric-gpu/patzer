@@ -33,7 +33,7 @@ If Chess.com ever changes its terms, the fetch is one file. We'll adapt.
 No, and we try not to call it that. Patzer focuses on the **Game Review /
 training / analysis** slice of what Chess.com offers. It does **not** ship:
 matchmaking against strangers, ratings against the global pool, tournaments,
-puzzle rush, video lessons, or a public social graph. If you want those, stay
+puzzle duels, video lessons, or a public social graph. If you want those, stay
 on Chess.com.
 
 ## Do I need to pay Chess.com Premium?

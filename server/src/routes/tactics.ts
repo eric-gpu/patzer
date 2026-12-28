@@ -4,15 +4,20 @@
 //   POST /api/tactics/attempt           { id, solved } — your first try rates
 //   GET  /api/tactics/stats             your puzzle rating and counts
 //   GET  /api/tactics/daily?today=      the puzzle of the day, done or not, your streak
+//   GET  /api/tactics/rush              the puzzle rush you're in, your last one, your bests
+//   POST /api/tactics/rush/start        { mode } — a new run
+//   POST /api/tactics/rush/answer       { run, puzzle, moves } — your moves, judged here
+//   POST /api/tactics/rush/stop         { run } — end it
 //
 // The page checks your moves itself (it has the solution, like the Learn
 // section); the server only keeps what has to outlive the page: which puzzles
-// you tried, and your rating.
+// you tried, and your rating. A puzzle rush is kept here entirely (chess/rush.ts).
 
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { requireAuth } from '../auth/middleware.js';
 import { THEME_FILTERS, dailyDone, dailyPuzzle, dailyStreak, nextPuzzle, recordAttempt, statsOf } from '../chess/tactics.js';
+import { RUSH_MODES, answerRush, rushState, startRush, stopRush } from '../chess/rush.js';
 import { dayOf } from '../chess/openingTrainer.js';
 
 const router = new Hono();
@@ -56,6 +61,40 @@ router.get('/daily', (c) => {
 router.get('/stats', (c) => {
   const me = c.get('user');
   return c.json(statsOf(me.id));
+});
+
+router.get('/rush', (c) => c.json(rushState(c.get('user').id)));
+
+router.post('/rush/start', async (c) => {
+  const parsed = z.object({ mode: z.enum(RUSH_MODES) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+  return c.json(startRush(c.get('user').id, parsed.data.mode));
+});
+
+const answerSchema = z.object({
+  run: z.number().int().positive(),
+  puzzle: z.string().min(1).max(10),
+  /** Your moves only (UCI), up to and including the wrong one. */
+  moves: z.array(z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/)).min(1).max(30),
+});
+
+router.post('/rush/answer', async (c) => {
+  const me = c.get('user');
+  const parsed = answerSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+  const result = answerRush(me.id, parsed.data.run, parsed.data.puzzle, parsed.data.moves);
+  if (result === 'unfinished') return c.json({ error: 'line_not_finished' }, 400);
+  // Not the puzzle that is up: nothing was counted, and the page goes on from
+  // the state that comes with it.
+  return c.json({ counted: result === 'ok', ...rushState(me.id) });
+});
+
+router.post('/rush/stop', async (c) => {
+  const me = c.get('user');
+  const parsed = z.object({ run: z.number().int().positive() }).safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) return c.json({ error: 'invalid_input' }, 400);
+  stopRush(me.id, parsed.data.run);
+  return c.json(rushState(me.id));
 });
 
 export default router;

@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { config } from './config.js';
-import { widenGamesSourceCheck } from './dbMigrations.js';
+import { ensureTacticsAttempts, widenGamesSourceCheck } from './dbMigrations.js';
 import { HINT_LIMITS } from './types.js';
 
 export const db = new Database(config.dbPath);
@@ -278,23 +278,40 @@ db.exec(`CREATE TABLE IF NOT EXISTS learn_progress (
   PRIMARY KEY (user_id, lesson_id)
 )`);
 
-// Tactic puzzles (Train → Puzzles): puzzles from the Lichess database that
-// ship with Patzer (see chess/tactics.ts). One row per puzzle you tried —
-// only the first try is rated, so `solved` and the ratings are from that try —
-// and one puzzle rating per profile (Glicko-1, like the game ratings).
-db.exec(`CREATE TABLE IF NOT EXISTS tactics_attempts (
+// Puzzle rush (chess/rush.ts): one row per run; its answers are rows in
+// tactics_attempts. Times are epoch milliseconds, `ends_at` is NULL in
+// survival. `puzzle_id` is the puzzle that is up while the run is open. `score`
+// follows from the answers and is only a column so the best run can be looked
+// up. `mode` has no CHECK on purpose: a new mode would need a table rebuild.
+db.exec(`CREATE TABLE IF NOT EXISTS rush_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mode TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ends_at INTEGER,
+  finished_at INTEGER,
+  ended_by TEXT,
   puzzle_id TEXT NOT NULL,
-  solved INTEGER NOT NULL CHECK(solved IN (0, 1)),
-  rating_before REAL NOT NULL,
-  rating_after REAL NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (user_id, puzzle_id)
+  score INTEGER NOT NULL DEFAULT 0
 )`);
-db.exec(`CREATE INDEX IF NOT EXISTS idx_tactics_attempts_user ON tactics_attempts(user_id, created_at DESC)`);
-// The puzzle of the day (Home card): the calendar day an attempt was the
-// daily puzzle on. Days in a row with one make the streak.
-ensureColumn('tactics_attempts', 'daily_on', 'TEXT');
+db.exec(`CREATE INDEX IF NOT EXISTS idx_rush_runs_user ON rush_runs(user_id, mode, score)`);
+// You are in one run at a time.
+db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_rush_runs_open ON rush_runs(user_id) WHERE finished_at IS NULL`);
+
+// Tactic puzzles (Train → Puzzles): puzzles from the Lichess database that
+// ship with Patzer (see chess/tactics.ts). One row per puzzle you tried there —
+// only the first try is rated, so `solved` and the ratings are from that try —
+// plus one per answer in a puzzle rush (`mode`), and one puzzle rating per
+// profile (Glicko-1, like the game ratings). `daily_on` is the calendar day an
+// attempt was the puzzle of the day (Home card) on; days in a row with one make
+// the streak. A failure is logged, not thrown: the transaction has rolled back,
+// every attempt is still there, and only the puzzles are unavailable until the
+// cause is fixed.
+try {
+  if (ensureTacticsAttempts(db)) console.log('[db] tactics_attempts now has a mode');
+} catch (e) {
+  console.error('[db] could not add a mode to tactics_attempts:', (e as Error).message);
+}
 db.exec(`CREATE TABLE IF NOT EXISTS tactics_ratings (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   rating REAL NOT NULL,
