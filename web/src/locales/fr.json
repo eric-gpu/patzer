@@ -1107,7 +1107,8 @@
       "title": "Puzzles en rafale",
       "intro": "Résolvez autant de puzzles que possible. Ils commencent faciles et deviennent plus difficiles à chaque réussite.",
       "rules": "Un puzzle résolu vaut 1 point, le suivant d’affilée 2, puis 3 – jusqu’à 5. Une erreur remet la série à zéro, et la troisième met fin à la partie.",
-      "notRated": "La série commence en dessous de votre classement de puzzle et ne le modifie jamais.",
+      "notRated": "Chaque partie commence en dessous de votre classement en rafale, qui suit vos résultats. Votre classement de puzzle ne change jamais.",
+      "rating": "Classement en rafale : {{rating}}",
       "mode": "Mode",
       "modes": {
         "3min": "3 minutes",

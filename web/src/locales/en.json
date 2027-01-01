@@ -1107,7 +1107,8 @@
       "title": "Puzzle rush",
       "intro": "Solve as many puzzles as you can. They start easy and get harder with every one you solve.",
       "rules": "A solved puzzle is worth 1 point, the next one in a row 2, then 3 – up to 5. A mistake starts the streak over, and the third one ends the run.",
-      "notRated": "It starts below your puzzle rating, and a run never changes that rating.",
+      "notRated": "Each run starts below your rush rating, which follows how you do in your runs. Your puzzle rating never changes.",
+      "rating": "Rush rating: {{rating}}",
       "mode": "Mode",
       "modes": {
         "3min": "3 minutes",

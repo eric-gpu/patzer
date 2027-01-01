@@ -1107,7 +1107,8 @@
       "title": "Puzzle-Rausch",
       "intro": "Löse so viele Aufgaben, wie du kannst. Sie fangen leicht an und werden mit jeder gelösten schwerer.",
       "rules": "Eine gelöste Aufgabe bringt 1 Punkt, die nächste in Folge 2, dann 3 – bis zu 5. Nach einem Fehler beginnt die Serie von vorn, der dritte beendet den Lauf.",
-      "notRated": "Es beginnt unter deiner Puzzle-Wertung, und ein Lauf ändert diese Wertung nie.",
+      "notRated": "Jeder Lauf beginnt unter deiner Rausch-Wertung, und die richtet sich nach deinen bisherigen Läufen. Deine Puzzle-Wertung ändert sich nie.",
+      "rating": "Rausch-Wertung: {{rating}}",
       "mode": "Modus",
       "modes": {
         "3min": "3 Minuten",

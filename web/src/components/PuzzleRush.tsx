@@ -33,9 +33,11 @@ interface Result extends Tally {
   ended_by: 'mistakes' | 'time' | 'stopped' | 'complete';
   best: number;
   new_best: boolean;
+  rating: number;
+  rating_change: number | null;
   review: { puzzle: TacticsPuzzle; solved: boolean }[];
 }
-interface ServerState { run: Run | null; last: Result | null; best: Record<Mode, number> }
+interface ServerState { run: Run | null; last: Result | null; best: Record<Mode, number>; rating: number | null }
 /** With the moment it arrived, which turns "time left" into a point in time. */
 type State = ServerState & { at: number };
 
@@ -206,6 +208,7 @@ export default function PuzzleRush({ onLeave }: { onLeave: () => void }) {
         <div>
           <h2 className="flex items-center gap-2 text-xl font-bold"><Timer className="h-6 w-6 text-gold-600" /> {t('train.rush.title')}</h2>
           <p className="mt-1 text-sm text-chesscom-600 dark:text-chesscom-300">{t('train.rush.intro')}</p>
+          {state.rating !== null && <p className="mt-2 text-sm font-semibold">{t('train.rush.rating', { rating: state.rating })}</p>}
         </div>
         <fieldset>
           <legend className="sr-only">{t('train.rush.mode')}</legend>
@@ -416,6 +419,11 @@ function ResultCard({ result, starting, onAgain, onChange, onReview }: {
           {result.new_best ? (
             <span className="inline-flex items-center gap-1.5 font-semibold text-gold-700 dark:text-gold-300"><Trophy className="h-4 w-4" /> {t('train.rush.newBest')}</span>
           ) : t('train.rush.best', { score: result.best || '–' })}
+        </div>
+        <div className="mt-1 text-sm" data-testid="rush-rating">
+          {t('train.rush.rating', { rating: result.rating })}
+          {/* Isolated, so the sign stays in front in a right-to-left sentence. */}
+          {!!result.rating_change && ` (\u2066${result.rating_change > 0 ? '+' : '−'}${Math.abs(result.rating_change)}\u2069)`}
         </div>
         <div className="mx-auto mt-4 grid max-w-sm grid-cols-3 gap-2">
           <Figure label={t('train.rush.solved')}>{result.solved}</Figure>

@@ -941,7 +941,8 @@
       "title": "Ejercicios a contrarreloj",
       "intro": "Resuelve todos los ejercicios que puedas. Empiezan fáciles y se complican con cada uno que resuelves.",
       "rules": "Un ejercicio resuelto vale 1 punto, el siguiente seguido 2, luego 3, hasta 5. Un error reinicia la racha y el tercero termina la ronda.",
-      "notRated": "Empieza por debajo de tu puntuación en ejercicios y nunca la cambia.",
+      "notRated": "Cada ronda empieza por debajo de tu puntuación a contrarreloj, que se ajusta a tus resultados. Tu puntuación en ejercicios nunca cambia.",
+      "rating": "Puntuación a contrarreloj: {{rating}}",
       "mode": "Modo",
       "modes": {
         "3min": "3 minutos",

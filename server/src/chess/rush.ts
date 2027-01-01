@@ -1,10 +1,13 @@
 // Puzzle rush (Train → Puzzles → Puzzle rush): puzzles from the same set as
 // chess/tactics.ts, one after the other, until the clock runs out or the third
-// mistake. It starts well below your puzzle rating and every solved puzzle
-// makes the next one harder.
+// mistake. It starts below your rush rating and every solved puzzle makes the
+// next one harder.
 //
 // A solve is worth as many points as the streak it extends, up to MAX_POINTS,
 // and a mistake starts the streak over: guessing quickly doesn't pay.
+//
+// The rush rating comes from the answers of your earlier runs, beginning at your
+// puzzle rating, so rushes adapt to you even if you never solve other puzzles.
 //
 // Every answer is a row in tactics_attempts, as mode 'rush'. A run reads your
 // puzzle rating but never changes it, and stays out of the tried puzzles and
@@ -18,7 +21,8 @@
 
 import { Chess } from 'chess.js';
 import { db } from '../db.js';
-import { allPuzzles, puzzleById, ratingOf, type TacticsPuzzle } from './tactics.js';
+import { PROVISIONAL_RD_THRESHOLD, updateGlicko } from './glicko.js';
+import { PUZZLE_RD, allPuzzles, puzzleById, ratingOf, type TacticsPuzzle } from './tactics.js';
 
 export const RUSH_MODES = ['3min', '5min', 'survival'] as const;
 export type RushMode = (typeof RUSH_MODES)[number];
@@ -65,28 +69,66 @@ export function tally(answers: readonly boolean[]): Tally {
   return out;
 }
 
-/** How far below your puzzle rating a run starts, and what a solve adds: ten
- *  solves bring you to your own level. */
-const START_BELOW = 500;
+/** How far below your rush rating a run starts, and further below while that is
+ *  only a guess (no run yet and hardly any other puzzles). */
+const START_BELOW = 300;
+const START_BELOW_NEW = 500;
+/** What a solve adds. From the third in a row on it is more, and a mistake
+ *  takes some back, so a run soon finds how hard it should be today. */
 const STEP = 50;
+const STREAK_STEP = 100;
+const STREAK_FROM = 3;
+const MISTAKE_STEP = 100;
 /** The set has puzzles from 400 to 2600. A run starts no higher than
  *  HIGHEST_START, so that it gets harder for the strongest players too. */
 const EASIEST = 450;
 const HIGHEST_START = 2000;
 const HARDEST = 2550;
 
-/** How hard the next puzzle should be for a player with this puzzle rating. */
-export function targetRating(rating: number, solved: number): number {
-  const start = Math.min(Math.max(rating - START_BELOW, EASIEST), HIGHEST_START);
-  return Math.min(start + STEP * solved, HARDEST);
+/** How many of your latest rush answers the rush rating looks at. */
+const RATED_ANSWERS = 200;
+/** It stays open to change: a well-known puzzle rating says less about playing
+ *  against a clock, and after many runs a better week should still show. */
+const FIRST_RD = 150;
+const LAST_RD = 60;
+
+/** Your rush rating: every rush answer counts as a game against its puzzle, as
+ *  on the Puzzles tab. Worked out from the answers each time, so there is no
+ *  second number to keep in step. With `before`, only runs older than that one.
+ *  `known` is false while there is nothing to go by but the default. */
+export function rushRating(userId: number, before = Number.MAX_SAFE_INTEGER, now = Date.now()): { rating: number; known: boolean; runs: boolean } {
+  const puzzles = ratingOf(userId, now);
+  const answers = (db.prepare(`SELECT puzzle_id, solved FROM tactics_attempts WHERE mode = 'rush' AND user_id = ? AND run_id < ? ORDER BY id DESC LIMIT ?`)
+    .all(userId, before, RATED_ANSWERS) as { puzzle_id: string; solved: number }[]).reverse();
+  let { rating } = puzzles;
+  let rd = Math.max(puzzles.rd, FIRST_RD);
+  for (const a of answers) {
+    const puzzle = puzzleById(a.puzzle_id);
+    if (!puzzle) continue;
+    const next = updateGlicko({ playerR: rating, playerRd: rd, opponentR: puzzle.rating, opponentRd: PUZZLE_RD, score: a.solved ? 1 : 0 });
+    rating = next.newR;
+    rd = Math.max(next.newRd, LAST_RD);
+  }
+  return { rating, known: answers.length > 0 || puzzles.rd <= PROVISIONAL_RD_THRESHOLD, runs: answers.length > 0 };
+}
+
+/** How hard the next puzzle should be, after these answers of the run. */
+export function targetRating(player: { rating: number; known: boolean }, answers: readonly boolean[]): number {
+  let target = Math.min(Math.max(player.rating - (player.known ? START_BELOW : START_BELOW_NEW), EASIEST), HIGHEST_START);
+  let streak = 0;
+  for (const solved of answers) {
+    streak = solved ? streak + 1 : 0;
+    target += solved ? (streak >= STREAK_FROM ? STREAK_STEP : STEP) : -MISTAKE_STEP;
+    target = Math.min(Math.max(target, EASIEST), HARDEST);
+  }
+  return target;
 }
 
 /** The next puzzle of a run: a random one close to the target, never one the
  *  run already had. Null when the whole set is used up. */
-export function pickRushPuzzle(rating: number, solved: number, used: ReadonlySet<string>, rng = Math.random): TacticsPuzzle | null {
+export function pickRushPuzzle(target: number, used: ReadonlySet<string>, rng = Math.random): TacticsPuzzle | null {
   const pool = allPuzzles().filter((p) => !used.has(p.id));
   if (pool.length === 0) return null;
-  const target = targetRating(rating, solved);
   for (let window = 50; ; window *= 2) {
     const near = pool.filter((p) => Math.abs(p.rating - target) <= window);
     if (near.length > 0) return near[Math.floor(rng() * near.length)]!;
@@ -157,6 +199,10 @@ export interface RushResult extends Tally {
   /** Best score in this mode so far, this run included. */
   best: number;
   new_best: boolean;
+  /** Your rush rating after this run, and what the run changed: null for the
+   *  first one, which had nothing but a guess to start from. */
+  rating: number;
+  rating_change: number | null;
   /** Every answered puzzle, to look at again. */
   review: { puzzle: TacticsPuzzle; solved: boolean }[];
 }
@@ -166,6 +212,8 @@ export interface RushState {
   /** Your latest finished run with at least one answer. */
   last: RushResult | null;
   best: Record<RushMode, number>;
+  /** Your rush rating, null before the first answer. */
+  rating: number | null;
 }
 
 function runView(row: RunRow, now: number): RushRun {
@@ -180,8 +228,10 @@ function runView(row: RunRow, now: number): RushRun {
   };
 }
 
-function resultView(row: RunRow): RushResult {
+function resultView(row: RunRow, now: number): RushResult {
   const answers = answersOf(row);
+  const was = rushRating(row.user_id, row.id, now);
+  const rating = Math.round(rushRating(row.user_id, row.id + 1, now).rating);
   const { before } = db.prepare('SELECT COALESCE(MAX(score), 0) AS before FROM rush_runs WHERE user_id = ? AND mode = ? AND finished_at IS NOT NULL AND id < ?')
     .get(row.user_id, row.mode, row.id) as { before: number };
   return {
@@ -191,6 +241,8 @@ function resultView(row: RunRow): RushResult {
     ...tally(answers.map((a) => a.solved)),
     best: Math.max(before, row.score),
     new_best: row.score > before,
+    rating,
+    rating_change: was.known ? rating - Math.round(was.rating) : null,
     // An update may have dropped a puzzle from the set since.
     review: answers.flatMap((a) => {
       const puzzle = puzzleById(a.id);
@@ -212,7 +264,8 @@ export function rushState(userId: number, now = Date.now()): RushState {
   const best: Record<RushMode, number> = { '3min': 0, '5min': 0, survival: 0 };
   for (const b of db.prepare('SELECT mode, MAX(score) AS score FROM rush_runs WHERE user_id = ? AND finished_at IS NOT NULL GROUP BY mode')
     .all(userId) as { mode: RushMode; score: number }[]) best[b.mode] = b.score;
-  return { run: row ? runView(row, now) : null, last: last ? resultView(last) : null, best };
+  const mine = rushRating(userId, row?.id, now);
+  return { run: row ? runView(row, now) : null, last: last ? resultView(last, now) : null, best, rating: mine.runs ? Math.round(mine.rating) : null };
 }
 
 /** Start a run. One still open (another tab, another device) ends here, with
@@ -223,7 +276,7 @@ export function startRush(userId: number, mode: RushMode, now = Date.now(), rng 
     const open = activeRow(userId, now);
     if (open) finish(open, 'stopped', now);
     db.prepare('INSERT INTO rush_runs (user_id, mode, started_at, ends_at, puzzle_id) VALUES (?, ?, ?, ?, ?)')
-      .run(userId, mode, now, ms === null ? null : now + ms, pickRushPuzzle(ratingOf(userId, now).rating, 0, new Set(), rng)!.id);
+      .run(userId, mode, now, ms === null ? null : now + ms, pickRushPuzzle(targetRating(rushRating(userId, undefined, now), []), new Set(), rng)!.id);
   })();
   return rushState(userId, now);
 }
@@ -244,7 +297,9 @@ export function answerRush(
   const answers = [...answersOf(row), { id: puzzleId, solved }];
   const after = tally(answers.map((a) => a.solved));
   const { rating } = ratingOf(userId, now);
-  const next = after.mistakes >= MAX_MISTAKES ? null : pickRushPuzzle(rating, after.solved, new Set(answers.map((a) => a.id)), rng);
+  // The rush rating from before this run: what the run itself shows is in `answers`.
+  const target = targetRating(rushRating(userId, row.id, now), answers.map((a) => a.solved));
+  const next = after.mistakes >= MAX_MISTAKES ? null : pickRushPuzzle(target, new Set(answers.map((a) => a.id)), rng);
   db.transaction(() => {
     // The same rating before and after: a rush doesn't move it.
     db.prepare(`INSERT INTO tactics_attempts (user_id, puzzle_id, solved, rating_before, rating_after, mode, run_id) VALUES (?, ?, ?, ?, ?, 'rush', ?)`)

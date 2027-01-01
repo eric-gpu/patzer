@@ -74,31 +74,44 @@ describe('points', () => {
 });
 
 describe('the next puzzle', () => {
-  it('starts well below your puzzle rating, but within the set', () => {
-    expect(rush.targetRating(1200, 0)).toBe(700);
-    expect(rush.targetRating(1200, 10)).toBe(1200);
-    expect(rush.targetRating(300, 0)).toBe(450);
-    expect(rush.targetRating(2900, 0)).toBe(2000);
-    expect(rush.targetRating(2900, 40)).toBe(2550);
+  const known = (rating: number) => ({ rating, known: true });
+  const solves = (n: number) => Array<boolean>(n).fill(true);
+
+  it('starts below your rush rating, further below while that is a guess, but within the set', () => {
+    expect(rush.targetRating(known(1200), [])).toBe(900);
+    expect(rush.targetRating({ rating: 1200, known: false }, [])).toBe(700);
+    expect(rush.targetRating(known(300), [])).toBe(450);
+    expect(rush.targetRating(known(2900), [])).toBe(2000);
+    expect(rush.targetRating(known(2900), solves(40))).toBe(2550);
+  });
+
+  it('climbs faster from the third solve in a row, and steps back after a mistake', () => {
+    const after = (...answers: boolean[]) => rush.targetRating(known(1200), answers);
+    expect([after(true), after(true, true), after(true, true, true), after(true, true, true, true)]).toEqual([950, 1000, 1100, 1200]);
+    expect(after(true, true, true, false)).toBe(1000);
+    expect(after(true, true, true, false, true)).toBe(1050);
+    // Never below the easiest, and the way back up starts from there.
+    expect(rush.targetRating(known(500), [false, false, true])).toBe(500);
   });
 
   it.each([500, 1200, 2700])('gets harder with every solve, up to the hardest (rating %i)', (rating) => {
-    const at = (solved: number, r: number) => rush.pickRushPuzzle(rating, solved, new Set(), () => r)!.rating;
+    const target = (solved: number) => rush.targetRating(known(rating), solves(solved));
+    const at = (solved: number, r: number) => rush.pickRushPuzzle(target(solved), new Set(), () => r)!.rating;
     for (const r of [0, 0.5, 0.999]) {
       for (const solved of [0, 5, 10, 20, 40]) {
-        expect(Math.abs(at(solved, r) - rush.targetRating(rating, solved))).toBeLessThanOrEqual(50);
+        expect(Math.abs(at(solved, r) - target(solved))).toBeLessThanOrEqual(50);
       }
       expect(at(500, r)).toBeGreaterThanOrEqual(2500);
     }
-    for (let solved = 0; solved < 10; solved++) expect(rush.targetRating(rating, solved + 1)).toBe(rush.targetRating(rating, solved) + 50);
+    for (let solved = 0; solved < 5; solved++) expect(target(solved + 1)).toBeGreaterThan(target(solved));
   });
 
   it('never repeats one, looks further away when the near ones are used up, and stops when all are', () => {
     const all = tactics.allPuzzles();
     const easy = all.filter((p) => p.rating < 700).map((p) => p.id);
-    expect(rush.pickRushPuzzle(700, 0, new Set(easy))!.rating).toBeGreaterThanOrEqual(700);
-    expect(rush.pickRushPuzzle(700, 0, new Set(all.slice(1).map((p) => p.id)))!.id).toBe(all[0]!.id);
-    expect(rush.pickRushPuzzle(700, 0, new Set(all.map((p) => p.id)))).toBeNull();
+    expect(rush.pickRushPuzzle(450, new Set(easy))!.rating).toBeGreaterThanOrEqual(700);
+    expect(rush.pickRushPuzzle(450, new Set(all.slice(1).map((p) => p.id)))!.id).toBe(all[0]!.id);
+    expect(rush.pickRushPuzzle(450, new Set(all.map((p) => p.id)))).toBeNull();
   });
 });
 
@@ -233,15 +246,52 @@ describe('next to the other puzzles', () => {
     rating: rated(user),
   });
 
-  it('picks from your puzzle rating', () => {
+  it('picks from your puzzle rating when there was no run yet', () => {
     addUser(10, 1000);
     addUser(11, 1800);
-    for (const [user, start] of [[10, 500], [11, 1300]] as const) {
+    for (const [user, start] of [[10, 700], [11, 1500]] as const) {
       const first = rush.startRush(user, 'survival', Date.now()).run!.puzzle.rating;
       expect(Math.abs(first - start)).toBeLessThanOrEqual(50);
       for (let i = 0; i < 4; i++) answer(user, true, Date.now());
-      expect(Math.abs(rush.rushState(user).run!.puzzle.rating - (start + 200))).toBeLessThanOrEqual(50);
+      expect(Math.abs(rush.rushState(user).run!.puzzle.rating - (start + 300))).toBeLessThanOrEqual(50);
     }
+  });
+
+  it('adapts to your earlier runs, up and down, without any other puzzle', () => {
+    const now = Date.now();
+    /** A run by someone who solves every puzzle up to this rating and no other. */
+    const play = (user: number, strength: number) => {
+      const first = rush.startRush(user, 'survival', now).run!.puzzle.rating;
+      for (let run; (run = rush.rushState(user, now).run);) answer(user, run.puzzle.rating <= strength, now);
+      return { first, last: rush.rushState(user, now).last! };
+    };
+    for (const [id, strength] of [[15, 1900], [16, 500]] as const) {
+      db.prepare(`INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, 'x', 'user')`).run(id, `u${id}`);
+      expect(rush.rushState(id, now).rating).toBeNull();
+      const runs = Array.from({ length: 5 }, () => play(id, strength));
+      // Nobody knows you yet: the same start for everyone, and no change to report.
+      expect(Math.abs(runs[0]!.first - 700)).toBeLessThanOrEqual(50);
+      expect(runs[0]!.last.rating_change).toBeNull();
+      expect(runs[1]!.last.rating_change).toBe(runs[1]!.last.rating - runs[0]!.last.rating);
+      const { rating } = rush.rushState(id, now);
+      expect(rating).toBe(runs[4]!.last.rating);
+      expect(Math.abs(rating! - strength)).toBeLessThanOrEqual(200);
+      expect(Math.abs(runs[4]!.first - Math.max(450, runs[3]!.last.rating - 300))).toBeLessThanOrEqual(51);
+      // The Puzzles tab knows nothing of it.
+      expect(tactics.statsOf(id)).toMatchObject({ rating: 1200, played: 0 });
+    }
+  });
+
+  it('does not let the run you are in move its own starting point', () => {
+    addUser(17, 1200);
+    const now = Date.now();
+    rush.startRush(17, 'survival', now);
+    for (let i = 0; i < 3; i++) answer(17, true, now);
+    const { run, rating } = rush.rushState(17, now);
+    expect(Math.abs(run!.puzzle.rating - 1100)).toBeLessThanOrEqual(50);
+    expect(rating).toBeNull();
+    rush.stopRush(17, run!.id, now);
+    expect(rush.rushState(17, now).rating).toBeGreaterThan(1200);
   });
 
   it('leaves the rating where it was, whether a run is abandoned, stopped or played to the end', () => {
@@ -266,20 +316,21 @@ describe('next to the other puzzles', () => {
   it('brings a puzzle again in another run, and leaves its rated try open', () => {
     addUser(13, 1200);
     const now = Date.now();
-    const first = () => 0;
-    const ids = [1, 2].map(() => {
-      const run = rush.startRush(13, 'survival', now, first).run!;
-      expect(rush.answerRush(13, run.id, run.puzzle.id, WRONG, now, first)).toBe('ok');
+    // The miss makes the next run start lower, so put the same puzzle up again.
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const run = rush.startRush(13, 'survival', now).run!;
+      ids.push(ids[0] ?? run.puzzle.id);
+      db.prepare('UPDATE rush_runs SET puzzle_id = ? WHERE id = ?').run(ids[0], run.id);
+      expect(rush.answerRush(13, run.id, ids[0]!, WRONG, now)).toBe('ok');
       rush.stopRush(13, run.id, now);
-      return run.puzzle.id;
-    });
-    expect(ids[1]).toBe(ids[0]);
+    }
     const id = ids[0]!;
     expect(tactics.recordAttempt(13, id, true)).toMatchObject({ rated: true });
     expect(tactics.recordAttempt(13, id, true)).toMatchObject({ rated: false });
     expect(tactics.statsOf(13)).toMatchObject({ played: 1, solved: 1 });
     // And a puzzle tried there can come up in a rush.
-    const run = rush.startRush(13, 'survival', now, first).run!;
+    const run = rush.startRush(13, 'survival', now).run!;
     db.prepare('UPDATE rush_runs SET puzzle_id = ? WHERE id = ?').run(id, run.id);
     expect(rush.answerRush(13, run.id, id, WRONG, now)).toBe('ok');
     expect(db.prepare('SELECT mode, solved FROM tactics_attempts WHERE user_id = 13 AND puzzle_id = ? ORDER BY id').all(id)).toEqual([

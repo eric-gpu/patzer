@@ -41,7 +41,7 @@ export const THEME_FILTERS: Record<string, string[]> = {
 };
 
 /** A puzzle's rating is well known after thousands of plays. */
-const PUZZLE_RD = 80;
+export const PUZZLE_RD = 80;
 
 let cache: TacticsPuzzle[] | null = null;
 

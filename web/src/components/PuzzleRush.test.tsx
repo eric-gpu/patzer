@@ -25,8 +25,8 @@ const TWO = { id: 'saPhZ', fen: '4r1k1/4Bppp/4p3/1n6/4nP2/8/1PP3PP/3R1RK1 b - - 
 const BEST = { '3min': 12, '5min': 0, survival: 0 };
 const tally = { score: 0, solved: 0, mistakes: 0, streak: 0, best_streak: 0 };
 const run = (over = {}) => ({ id: 7, mode: '3min', ...tally, answers: [], time_left_ms: 180_000, puzzle: MATE, ...over });
-const RESULT = { id: 7, mode: '3min', ...tally, score: 1, solved: 1, mistakes: 1, best_streak: 1, ended_by: 'time', best: 12, new_best: false, review: [{ puzzle: MATE, solved: true }, { puzzle: TWO, solved: false }] };
-const idle = (last: unknown = null) => ({ run: null, last, best: BEST });
+const RESULT = { id: 7, mode: '3min', ...tally, score: 1, solved: 1, mistakes: 1, best_streak: 1, ended_by: 'time', best: 12, new_best: false, rating: 1234, rating_change: -15, review: [{ puzzle: MATE, solved: true }, { puzzle: TWO, solved: false }] };
+const idle = (last: unknown = null) => ({ run: null, last, best: BEST, rating: last ? 1234 : null });
 // A few ms on top: the query cache tells its components on the next timer.
 const flush = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms + 5); });
 /** Time going by in small steps, so the page renders in between as it does in a browser. */
@@ -62,6 +62,20 @@ describe('PuzzleRush', () => {
     await flush();
     expect(post).toHaveBeenCalledWith('/api/tactics/rush/start', { mode: '5min' });
     expect(screen.getByRole('timer').textContent).toBe('5:00');
+  });
+
+  it('shows your rush rating once there is one, and what the last run changed', async () => {
+    await open(idle());
+    expect(screen.queryByText(/Rush rating/)).toBeNull();
+    cleanup();
+    await open(idle(RESULT));
+    expect(screen.getByText('Rush rating: 1234')).toBeTruthy();
+    fireEvent.click(button('Look at your last run'));
+    expect(screen.getByTestId('rush-rating').textContent).toBe('Rush rating: 1234 (\u2066−15\u2069)');
+    cleanup();
+    await open(idle({ ...RESULT, rating_change: null }));
+    fireEvent.click(button('Look at your last run'));
+    expect(screen.getByTestId('rush-rating').textContent).toBe('Rush rating: 1234');
   });
 
   it('suggests the mode without a clock to children', async () => {

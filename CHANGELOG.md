@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Puzzle rush.** On Train → Puzzles, solve as many puzzles as you can in 3 minutes, 5 minutes, or without a clock in Survival. They start below your puzzle rating and get harder with every one you solve, and the third mistake ends the run. Solving several in a row is worth more: 1 point, then 2, up to 5. Patzer keeps your best score for each mode, and afterwards you can go through all the puzzles again with the coach. A run never changes your puzzle rating, and the puzzle of the day and the puzzles you still have to try stay as they are. (#209)
+- **Puzzle rush.** On Train → Puzzles, solve as many puzzles as you can in 3 minutes, 5 minutes, or without a clock in Survival. They get harder with every one you solve, and the third mistake ends the run. Where a run starts follows how you did in your earlier ones: Patzer works out a rush rating from them. Solving several in a row is worth more: 1 point, then 2, up to 5. Patzer keeps your best score for each mode, and afterwards you can go through all the puzzles again with the coach. A run never changes your puzzle rating, and the puzzle of the day and the puzzles you still have to try stay as they are. (#209)
 
 ## [7.52.1] — 2027-01-01
 
