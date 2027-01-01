@@ -3,13 +3,14 @@ import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'fram
 import { useTranslation } from 'react-i18next';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Sparkles, Settings as SettingsIcon, Copy, Download, Check, ListOrdered, FileText, X, Star, Share2, FlipVertical2, Trash2, NotebookPen, Search, Loader2, MoreHorizontal, Play, SkipBack } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, Settings as SettingsIcon, Copy, Download, Check, ListOrdered, FileText, X, Star, Share2, FlipVertical2, Trash2, NotebookPen, Search, Loader2, MoreHorizontal, Play, SkipBack } from 'lucide-react';
 import { Chess } from 'chess.js';
 import ChessBoard from '../components/ChessBoard';
 import { useGameplay } from '../lib/gameplay';
 import { timesFromPgn } from '../lib/moveTimes';
 import { resultText } from '../lib/gameResult';
 import EvalBar from '../components/EvalBar';
+import AnalysisLayout, { StepControls } from '../components/AnalysisLayout';
 import EvalGraph from '../components/EvalGraph';
 import MoveList from '../components/MoveList';
 import CoachPanel from '../components/CoachPanel';
@@ -17,7 +18,7 @@ import GameReportCard, { type MovePick } from '../components/GameReportCard';
 import MoveExplanation from '../components/MoveExplanation';
 import GameReportPanel, { type GameReviewProse } from '../components/GameReportPanel';
 import KeyMomentsList from '../components/KeyMomentsList';
-import ReviewTeacher from '../components/ReviewTeacher';
+import ReviewTeacher, { MomentNav } from '../components/ReviewTeacher';
 import { useDemo } from '../lib/useDemo';
 import { tryStart, useTryMoves } from '../lib/useTryMoves';
 import type { CoachMood } from '../components/CoachCharacter';
@@ -113,6 +114,7 @@ export default function GameAnalyzer() {
   // moves stand out in the move list and the arrows below step through them.
   const [pick, setPick] = useState<MovePick | null>(null);
   const tabsRef = useRef<HTMLDivElement | null>(null);
+  const railRef = useRef<HTMLDivElement>(null);
   // Local UI state for new features.
   const [flipped, setFlipped] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -544,6 +546,8 @@ export default function GameAnalyzer() {
     />
   );
 
+  // The coach leads the rail: back to it, if you had scrolled down to the moves.
+  const showCoach = () => { if (railRef.current) railRef.current.scrollTop = 0; };
   const teacherProps = analysis ? {
     headline: headline,
     moment: keyMoment && move ? {
@@ -564,8 +568,8 @@ export default function GameAnalyzer() {
     hasPrev: prevMoment != null,
     hasNext: nextMoment != null,
     atStart: momentPlies.length > 0 && ply < momentPlies[0]!,
-    onPrev: () => { if (prevMoment != null) travelTo(prevMoment); },
-    onNext: () => { if (nextMoment != null) travelTo(nextMoment); },
+    onPrev: () => { if (prevMoment != null) { showCoach(); travelTo(prevMoment); } },
+    onNext: () => { if (nextMoment != null) { showCoach(); travelTo(nextMoment); } },
     coachConfigured: coachConfigured,
     coachRequest: coachReq,
   } : null;
@@ -603,6 +607,10 @@ export default function GameAnalyzer() {
                     coachRequest={coachReq}
                     playFrom={playOn ?? undefined}
                     context={{ previous: analysis.moves[ply - 2], next: analysis.moves[ply], playerColor: data.game.user_color }}
+                    gameId={gameId}
+                    pgn={data.game.pgn}
+                    gameTitle={`${data.game.white} vs ${data.game.black}`}
+                    analysis={analysis}
                   />
                 </div>
               )}
@@ -772,10 +780,11 @@ export default function GameAnalyzer() {
         </div>
         {/* Players and board as one block in whatever height is left; the
             board is the largest square that fits both ways (container units;
-            two player rows ≈ 84px). */}
+            two player rows ≈ 84px). The player rows may be wider than a small
+            board: names and captured pieces don't shrink with it. */}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-1 [container-type:size]">
-          <div style={{ width: 'min(100cqw, calc(100cqh - 84px + 22px))' }}>
-            <div className="px-1">
+          <div className="flex flex-col items-center" style={{ width: 'min(100cqw, max(24rem, calc(100cqh - 84px + 22px)))' }}>
+            <div className="w-full px-1">
               <PlayerHeader
                 name={orientation === 'white' ? data.game.black : data.game.white}
                 accuracy={orientation === 'white' ? analysis?.accuracy_black : analysis?.accuracy_white}
@@ -784,7 +793,7 @@ export default function GameAnalyzer() {
                 fen={boardFen}
               />
             </div>
-            <div className="my-0.5 flex items-stretch gap-1">
+            <div className="my-0.5 flex items-stretch gap-1" style={{ width: 'min(100cqw, calc(100cqh - 84px + 22px))' }}>
               {gameplay.eval_bar && <EvalBar cp={shownEvalCp} orientation={orientation} />}
               <div className={`relative aspect-square min-w-0 flex-1 board-theme-${user?.profile.board_theme ?? 'green'}`}>
                 <ChessBoard {...boardProps} />
@@ -793,7 +802,7 @@ export default function GameAnalyzer() {
                 )}
               </div>
             </div>
-            <div className="px-1">
+            <div className="w-full px-1">
               <PlayerHeader
                 name={orientation === 'white' ? data.game.white : data.game.black}
                 accuracy={orientation === 'white' ? analysis?.accuracy_white : analysis?.accuracy_black}
@@ -893,7 +902,8 @@ export default function GameAnalyzer() {
   // Desktop: everything but the board leaves the board column, so the board
   // can use the full height of the workspace. On wide screens
   // (REVIEW_THREE_COLUMN_QUERY) the players, moves and step controls get a
-  // column of their own on the left; on laptops they lead the right rail.
+  // column of their own on the left; on laptops the players follow the coach in
+  // the right rail and the step controls join the bar under it.
   // Phones have their own layout above.
   const backRow = (
     <div className="mb-3 flex items-center justify-between gap-3">
@@ -949,92 +959,68 @@ export default function GameAnalyzer() {
       {liveHintCard}
     </div>
   );
-  const stepControls = (
-    <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2" dir="ltr">
-      <button onClick={() => nav(0)} className="btn-secondary h-12 flex-1 p-0" title={t('review.first')}><ChevronsLeft className="h-5 w-5" /></button>
-      <button onClick={() => nav((p) => Math.max(0, p - 1))} className="btn-secondary h-12 flex-1 p-0" title={t('review.prev')}><ChevronLeft className="h-5 w-5" /></button>
-      <div className="flex h-12 min-w-[5rem] items-center justify-center rounded-xl bg-chesscom-100 px-3 text-sm font-mono tabular-nums dark:bg-chesscom-800">
-        {ply} / {positions.length - 1}
-      </div>
-      <button onClick={() => nav((p) => Math.min(positions.length - 1, p + 1))} className="btn-secondary h-12 flex-1 p-0" title={t('review.next')}><ChevronRight className="h-5 w-5" /></button>
-      <button onClick={() => nav(positions.length - 1)} className="btn-secondary h-12 flex-1 p-0" title={t('review.last')}><ChevronsRight className="h-5 w-5" /></button>
-    </div>
-  );
-  // In its own column the move list fills the height between the players.
-  // At the top of the rail (laptops) the players and step controls come
-  // first so they stay in view, and the move list follows the coach.
-  const gameColumn = (fill: boolean) => fill ? (
-    <>
-      {backRow}
-      {topPlayer}
-      {movesCard(true) || <div className="flex-1" />}
-      {moveBar}
-      {stepControls}
-      <div className="mt-3">{bottomPlayer}</div>
-    </>
-  ) : (
-    <>
-      {backRow}
-      {topPlayer}
-      {moveBar}
-      {stepControls}
-      <div className="mt-3">{bottomPlayer}</div>
-    </>
-  );
+  const stepControls = <StepControls ply={ply} total={positions.length - 1} onGo={(p) => nav(p)} />;
 
   return (
-    <div className="flex h-[calc(100vh-2.75rem)] min-h-[26rem] gap-4">
-      {/* LEFT COLUMN (REVIEW_THREE_COLUMN_QUERY and up): players, moves and step controls. */}
-      {isWide && (
-        <div className="flex min-h-0 w-[300px] shrink-0 flex-col 2xl:w-[340px]">
-          {gameColumn(true)}
-        </div>
+    <AnalysisLayout
+      wide={isWide}
+      // LEFT COLUMN (REVIEW_THREE_COLUMN_QUERY and up): players, moves and step controls.
+      left={(
+        <>
+          {backRow}
+          {topPlayer}
+          {movesCard(true) || <div className="flex-1" />}
+          {moveBar}
+          <div className="mt-3">{stepControls}</div>
+          <div className="mt-3">{bottomPlayer}</div>
+        </>
       )}
+      evalBar={gameplay.eval_bar && <EvalBar cp={shownEvalCp} orientation={orientation} />}
+      boardClassName={`board-theme-${user?.profile.board_theme ?? 'green'}`}
+      board={(
+        <>
+          <ChessBoard {...boardProps} />
+          {boardBadge && (
+            <ClassificationBadge {...boardBadge} orientation={orientation} />
+          )}
+        </>
+      )}
+      // RIGHT RAIL: coach, opening, eval graph, report, engine and tools.
+      railRef={railRef}
+      rail={(
+        <>
+          {!isWide && backRow}
+          {analysis && teacherProps && <ReviewTeacher {...teacherProps} summaryMood={summaryMood} heading={isWide} />}
+          {!isWide && <div>{topPlayer}{moveBar}<div className="mt-2">{bottomPlayer}</div></div>}
+          {!analysis && (
+            <div className="space-y-2">
+              <button onClick={() => analyze(requestedDepth, false)} disabled={busy} className="btn-primary w-full">
+                <Sparkles className="h-4 w-4" />
+                {busy
+                  ? analyzingLabel
+                  : t('review.runEngine', { defaultValue: 'Run engine analysis' })}
+              </button>
+              {busy && analyzeProgress && <AnalysisProgressBar progress={analyzeProgress} move={analyzingMove} />}
+              {toolbar}
+            </div>
+          )}
 
-      {/* BOARD COLUMN: the eval bar and the board, as large as the height and
-          the side columns allow (`aspect-square` keeps it square). */}
-      <div className="flex min-w-0 flex-1 items-start justify-center">
-        <div className="relative flex w-full items-stretch justify-center gap-2">
-          {gameplay.eval_bar && <EvalBar cp={shownEvalCp} orientation={orientation} />}
-          <div
-            className={`relative aspect-square w-full min-w-0 board-theme-${user?.profile.board_theme ?? 'green'} max-w-[calc(100vh-2.75rem)]`}
-          >
-            <ChessBoard {...boardProps} />
-            {boardBadge && (
-              <ClassificationBadge {...boardBadge} orientation={orientation} />
-            )}
-          </div>
-        </div>
-      </div>
+          {analysis && (
+            <>
+              {!isWide && movesCard(false)}
 
-      {/* RIGHT RAIL: coach, opening, eval graph, report, engine and tools.
-          Scrolls inside itself so the page stays put. */}
-      <div className={cn('min-h-0 min-w-0 shrink-0 space-y-3 overflow-y-auto pr-1', isWide ? 'w-[340px] 2xl:w-[400px]' : 'w-[380px]')}>
-        {!isWide && <div>{gameColumn(false)}</div>}
-        {!analysis && (
-          <div className="space-y-2">
-            <button onClick={() => analyze(requestedDepth, false)} disabled={busy} className="btn-primary w-full">
-              <Sparkles className="h-4 w-4" />
-              {busy
-                ? analyzingLabel
-                : t('review.runEngine', { defaultValue: 'Run engine analysis' })}
-            </button>
-            {busy && analyzeProgress && <AnalysisProgressBar progress={analyzeProgress} move={analyzingMove} />}
-            {toolbar}
-          </div>
-        )}
-
-        {analysis && teacherProps && (
-          <>
-            <ReviewTeacher {...teacherProps} summaryMood={summaryMood} />
-
-            {!isWide && movesCard(false)}
-
-            {details}
-          </>
-        )}
-      </div>
-    </div>
+              {details}
+            </>
+          )}
+        </>
+      )}
+      railActions={(!isWide || (teacherProps && teacherProps.momentCount > 0)) && (
+        <>
+          {!isWide && stepControls}
+          {teacherProps && <MomentNav {...teacherProps} />}
+        </>
+      )}
+    />
   );
 }
 
@@ -1168,16 +1154,21 @@ function GameMetaToolbar({ gameId, bookmarked, notes, imported, busy, onFlip, on
 
 function PlayerHeader({ name, accuracy, elo, side, fen }: { name: string; accuracy?: number; elo?: number | null; side: 'white' | 'black'; fen: string; highlighted?: boolean }) {
   // chess.com style: no box, just a square avatar, the name and rating, and
-  // the captured pieces, straight on the page.
+  // the captured pieces under them, straight on the page. Beside the name they
+  // left no room for it on a phone or in the narrow left column.
   return (
-    <div className="flex items-center justify-between gap-2 px-0.5 py-1 text-chesscom-900 dark:text-white">
+    <div className="flex items-center justify-between gap-2 px-0.5 py-1 text-chesscom-900 dark:text-white" data-testid="player-row">
       <div className="flex min-w-0 items-center gap-2">
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded text-lg leading-none ${side === 'white' ? 'bg-white text-chesscom-900 ring-1 ring-black/10' : 'bg-chesscom-900 text-white dark:bg-black/60'}`}>
           {side === 'white' ? '♔' : '♚'}
         </span>
-        <span className="truncate text-sm font-bold">{name}</span>
-        {elo != null && <span className="text-sm text-chesscom-500 dark:text-white/60">({elo})</span>}
-        <CapturedPieces fen={fen} side={side} />
+        <div className="min-w-0 leading-4">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-sm font-bold leading-4" data-testid="player-name">{name}</span>
+            {elo != null && <span className="text-sm leading-4 text-chesscom-500 dark:text-white/60">({elo})</span>}
+          </div>
+          <CapturedPieces fen={fen} side={side} size="xs" />
+        </div>
       </div>
       {accuracy != null && (
         <span className="rounded bg-chesscom-100 px-2 py-0.5 font-mono text-sm font-bold tabular-nums dark:bg-black/30">{accuracy.toFixed(1)}<span className="text-xs opacity-70">%</span></span>

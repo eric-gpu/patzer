@@ -10,6 +10,81 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Puzzle rush.** On Train → Puzzles, solve as many puzzles as you can in 3 minutes, 5 minutes, or without a clock in Survival. They start below your puzzle rating and get harder with every one you solve, and the third mistake ends the run. Solving several in a row is worth more: 1 point, then 2, up to 5. Patzer keeps your best score for each mode, and afterwards you can go through all the puzzles again with the coach. A run never changes your puzzle rating, and the puzzle of the day and the puzzles you still have to try stay as they are. (#209)
 
+## [7.52.1] — 2027-01-01
+
+### Fixed
+
+- **Game Review on a phone no longer falls apart late in a game.** With many pieces captured and little height left, the captured pieces stacked up in a column over the coach, the board and the buttons. They now stay on one line under the player's name, with pieces of a kind overlapping, also when the board is small. On a computer the names get the same room.
+
+## [7.52.0] — 2027-01-01
+
+*Merged contributions in this release — thank you, @66Ton99. And thanks to @ThamaraiselvanS2005 for the Spanish report.*
+
+### Added
+
+- **The Lab analyses whole games.** "Analyze" in Game Review opens the game in the Lab at the move you are looking at, with its review. "Analyze whole game" has Stockfish look at every position, of a game from Game Review or a pasted PGN, in the background. You see how far it is and can stop it. (#230, @66Ton99)
+- **Let the engine play on.** "Analyze to the end" plays Stockfish's best moves from the position on the board, with an arrow for each move before it is played. Step back while it plays; go to the last move and the board follows it again. (#230, @66Ton99)
+- **Side lines in the Lab.** The game's moves stay as they are. A move of your own in the middle of the game starts a side line, listed under the game with where it leaves it ("after 1… e5 · instead of 2. Nf3"). Click through it, or remove it with ×. (#230, @66Ton99)
+- **The Lab remembers while the tab is open.** Go back, forward or reload, and the game, your side lines, the move you were at and everything the engine has looked at are still there. Opened from the menu, the Lab starts on an empty board. (#230, @66Ton99)
+
+### Changed
+
+- **The Lab is laid out like Game Review.** The moves, the step buttons and the evaluation bar sit where you know them from Game Review, and the depth and number of lines you pick are remembered. (#230, @66Ton99)
+
+### Fixed
+
+- **Spanish: a draw offer names your opponent again.** The text stopped at "waiting for". (#217, reported by @ThamaraiselvanS2005)
+
+## [7.51.0] — 2026-12-31
+
+*Merged contributions in this release — thank you, @66Ton99 and @EnriqueRS.*
+
+### Added
+
+- **The Woodpecker Method, in Train.** Pick a set of puzzles, from a ready-made list, a theme or the mistakes in your own games, and solve the same set several times, each round faster than the last, with a rest day in between so it sinks in. Patzer keeps the time, shows how much faster and more accurate you got, and for a puzzle you keep missing the coach explains the move you actually played. Three new achievements come with it. (#212, @66Ton99)
+- **Crowns on the bots you beat.** Play → Bots marks every named bot with the crowns of your best win against it: three for a win without a hint, two if you used one, one for a win from a position you set up. The selected bot also shows your wins, draws and losses. Games you have already played count too. (#224, @EnriqueRS)
+
+### Fixed
+
+- **Captured pieces keep the colour of the side they came from.** On a dark page, Black's captured pieces looked white. They are now drawn with the piece set you picked, like the ones on the board. (#225, #226, @EnriqueRS)
+- **A chess engine that crashes no longer takes Patzer down with it.** If Stockfish died at the wrong moment, for example because memory ran out, the whole server could stop. Now only that analysis or move fails. (#227)
+
+## [7.50.0] — 2026-12-30
+
+### Changed
+
+- **Go through a game review without scrolling.** On a computer, **Next key moment** and the step buttons now stay in one place under the column next to the board, however long the coach's explanation is, so you can click through the whole game without moving the mouse. The coach comes first in the column, and on laptops the column is wider where the board leaves room, so explanations fit on the screen more often.
+- **The same for puzzles and the opening review.** Hint, solution and next stay in one place: under the column on a computer, above the tab bar on a phone.
+
+## [7.49.0] — 2026-12-30
+
+*Merged contributions in this release — thank you, @aminghuf.*
+
+### Added
+
+- **Set up the Lab from a picture.** Choose, drop or paste a screenshot (Chess.com, Lichess, a book diagram) and the position is on the board, ready to analyze. You can correct whose move it is and which side is at the bottom, and squares it isn't sure about are named. The picture is read in the browser and never leaves it; the reader (about 14 MB) is downloaded from your own server with the first picture. Flat boards only, not photos of a real set. The security policy now allows WebAssembly from the server itself for this. (#214, @aminghuf)
+
+### Under the hood
+
+- The ten chess.com games used to check our accuracy score are no longer in the repository, because we don't have chess.com's permission to publish them. (#208, #220)
+
+## [7.48.0] — 2026-12-30
+
+*Merged contributions in this release — thank you, @eric-gpu and @Harsh-741-hash.*
+
+### Added
+
+- **A new theme: Zugzwang.** Warm graphite in the dark, white panels on paper and a light sidebar in the light, flat buttons, labels in normal case and the Geist typeface. The board and pieces you picked stay; the Green board gets the theme's own two tones, and every board gets neutral move dots and coordinates that stand out from their square. Pick it in Settings → Interface. Classic stays the default. (#213, @eric-gpu)
+
+### Fixed
+
+- **The coach knows when a move ends the game in a draw.** After a stalemate it could go on telling moves that were never possible. It now says that the game is over and why: stalemate, too few pieces for checkmate, or the fifty-move rule. Thanks to @AquaBoy0 for the report. (#215)
+- **Scout keeps the games it has already read when Chess.com is slow.** In rare cases, running out of time gave an error instead.
+
+### Under the hood
+
+- The engine behind a game can be swapped in tests, so the moves of a Scout clone are now tested over a real game connection. (#211, @Harsh-741-hash)
+
 ## [7.47.0] — 2026-12-29
 
 *Merged contributions in this release — thank you, @VSK-18.*

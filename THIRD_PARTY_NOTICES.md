@@ -45,6 +45,8 @@ The pieces (`web/src/themes/heroes/assets/pieces.png`) are not under the MIT lic
 | --- | --- |
 | `react`, `react-dom` | MIT |
 | `chess.js` | BSD-2-Clause |
+| `@scoriiu/fenshot` (code and `chess-tiles-v2` model) | MIT |
+| `onnxruntime-web` | MIT |
 | `hono` | MIT |
 | `better-sqlite3` | MIT |
 | `framer-motion` | MIT |
@@ -63,6 +65,10 @@ Run `npm ls --all --json` and a license auditor (e.g. `license-checker`) for the
 ## Nunito font (SIL OFL 1.1)
 
 `web/src/themes/classic/nunito-*.woff2` are the variable webfont of [Nunito](https://github.com/googlefonts/nunito), licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The full license text is next to the font in `web/src/themes/classic/Nunito-OFL.txt`; the files are the per-script subsets packaged by [Fontsource](https://fontsource.org), bundled unmodified.
+
+## Geist font (SIL OFL 1.1)
+
+`web/src/themes/zugzwang/geist-*.woff2` are the variable webfont of [Geist](https://github.com/vercel/geist-font), Copyright 2024 The Geist Project Authors, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org). The full license text is next to the font in `web/src/themes/zugzwang/Geist-OFL.txt`; the files are the per-script subsets packaged by [Fontsource](https://fontsource.org), bundled unmodified.
 
 ## Wooden pieces (GPL-2.0-or-later)
 

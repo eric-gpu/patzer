@@ -23,9 +23,11 @@ import insightsRoutes from './routes/insights.js';
 import insightsV2Routes from './routes/insightsV2.js';
 import trainRoutes from './routes/train.js';
 import tacticsRoutes from './routes/tactics.js';
+import woodpeckerRoutes from './routes/woodpecker.js';
 import openingsRoutes from './routes/openings.js';
 import planRoutes from './routes/plan.js';
 import achievementsRoutes from './routes/achievements.js';
+import botsRoutes from './routes/bots.js';
 import { startChessComSync } from './autoImport.js';
 import { startCoachTracePruning } from './coach/traces.js';
 import { terminateAllActiveEngines } from './chess/stockfish.js';
@@ -63,7 +65,9 @@ app.use('*', async (c, next) => {
       "img-src 'self' data:",
       "font-src 'self' data:",
       "style-src 'self' 'unsafe-inline'",
-      "script-src 'self'",
+      // 'wasm-unsafe-eval' lets the Lab's board reader compile WebAssembly
+      // served from here. It does not allow eval() of JavaScript.
+      "script-src 'self' 'wasm-unsafe-eval'",
       // api.github.com is the star count behind the "Star on GitHub" link added
       // in 7.13.0. Without it the browser blocks the request and logs a CSP
       // violation on every page load; the link still works, the number never
@@ -120,9 +124,11 @@ app.route('/api/insights', insightsRoutes);
 app.route('/api/insights/v2', insightsV2Routes);
 app.route('/api/train', trainRoutes);
 app.route('/api/tactics', tacticsRoutes);
+app.route('/api/woodpecker', woodpeckerRoutes);
 app.route('/api/openings', openingsRoutes);
 app.route('/api/plan', planRoutes);
 app.route('/api/achievements', achievementsRoutes);
+app.route('/api/bots', botsRoutes);
 app.route('/api/learn', learnRoutes);
 app.route('/api/scout', scoutRoutes);
 app.route('/api/tts', ttsRoutes);
@@ -144,6 +150,7 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
   '.wav': 'audio/wav',
+  '.wasm': 'application/wasm',
 };
 
 if (existsSync(WEB_DIST)) {
@@ -158,6 +165,11 @@ if (existsSync(WEB_DIST)) {
     const ext = extname(path);
     const mime = MIME[ext] ?? 'application/octet-stream';
     const body = readFileSync(abs);
+    // The Lab's board reader (14 MB). Vite puts a content hash in the name, so
+    // a browser may keep it instead of downloading it on every visit.
+    if (path.startsWith('/assets/') && (ext === '.wasm' || ext === '.onnx')) {
+      c.header('Cache-Control', 'public, max-age=31536000, immutable');
+    }
     return c.body(body, 200, { 'Content-Type': mime });
   });
 }
