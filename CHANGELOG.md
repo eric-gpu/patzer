@@ -10,6 +10,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Puzzle rush.** On Train → Puzzles, solve as many puzzles as you can in 3 minutes, 5 minutes, or without a clock in Survival. They get harder with every one you solve, and the third mistake ends the run. Where a run starts follows how you did in your earlier ones: Patzer works out a rush rating from them. Solving several in a row is worth more: 1 point, then 2, up to 5. Patzer keeps your best score for each mode, and afterwards you can go through all the puzzles again with the coach. A run never changes your puzzle rating, and the puzzle of the day and the puzzles you still have to try stay as they are. (#209)
 
+### Docs
+
+- The security policy says which version gets security fixes: the latest release. It still named 3.x.
+
+## [7.52.2] — 2027-01-02
+
+*Merged contributions in this release — thank you, @eric-gpu and @Augus1217.*
+
+### Security
+
+- **A broken connection can no longer stop the server.** Patzer's live connections for games and the lobby didn't expect an unreadable cookie, a malformed message or a caller that hangs up early, and each of these could end the whole server, some of them without signing in. Such a connection is now closed and everybody else plays on. **Please update**, above all if your Patzer can be reached from the internet.
+- **Sign-in refuses names and passwords that are far too long** before it keeps anything in memory.
+- Updated hono, @hono/node-server, ws and nodemailer to versions with security fixes.
+
+### Changed
+
+- **Learn, the opening trainer and the tactic puzzles are out of beta.** Their "Beta" label is gone; nothing else about them changes. (#234, @eric-gpu)
+
+### Docs
+
+- The link to Supertonic's Python server points to its new address, with a note that its authors have archived it. (#232, @Augus1217)
+
 ## [7.52.1] — 2027-01-01
 
 ### Fixed
